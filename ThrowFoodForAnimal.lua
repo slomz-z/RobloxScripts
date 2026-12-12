@@ -1,17 +1,15 @@
 --[[
-    Custom Script for Throw Food For Animals
-    Created for Mobile & Delta Executor
-    No Key System - Includes Super Throw
+    Custom TFFA Hub V3 (One-Click Master Auto)
+    Compatible with Delta Executor (Mobile)
 --]]
 
--- Load Rayfield UI Library
 local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
 local Window = Rayfield:CreateWindow({
-   Name = "Custom TFFA Hub",
-   LoadingTitle = "Loading Custom Script...",
-   LoadingSubtitle = "Made by DeepSeek",
-   ConfigurationSaving = {Enabled = false},
+   Name = "TFFA Master Hub",
+   LoadingTitle = "Loading Script...",
+   LoadingSubtitle = "One-Click Automation",
+   ConfigurationSaving = {Enabled = true, FolderName = "TFFA_Hub", FileName = "Config"},
    KeySystem = false
 })
 
@@ -22,42 +20,127 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
--- Variables for Super Throw
-getgenv().ThrowValue = 9999999 
+-- البحث عن مجلد الريموتس الحقيقي
+local Remotes
+for _, obj in pairs(ReplicatedStorage:GetDescendants()) do
+    if obj.Name == "Remotes" and obj:IsA("Folder") then
+        Remotes = obj
+        break
+    end
+end
+
+if not Remotes then
+    for _, obj in pairs(game:GetDescendants()) do
+        if obj.Name == "Remotes" and obj:IsA("Folder") and obj:FindFirstChild("ThrowBegin") then
+            Remotes = obj
+            break
+        end
+    end
+end
+
+if not Remotes then
+    Rayfield:Notify({Title = "خطأ", Content = "لم يتم العثور على أوامر اللعبة. تأكد من أنك داخل اللعبة.", Duration = 5})
+    return
+end
+
+local function getHRP()
+    local char = LocalPlayer.Character
+    return char and char:FindFirstChild("HumanoidRootPart")
+end
 
 -- //===================================================\\
--- //                  TAB 1: AUTO FARM                \\
+-- //                  TAB 1: MASTER AUTO              \\
 -- //===================================================\\
-local FarmTab = Window:CreateTab("Auto Farm", 4483362458)
+local MasterTab = Window:CreateTab("الماستر أوتو (كلشي)", 4483362458)
 
--- Super Throw Value Slider
-FarmTab:CreateSlider({
-   Name = "Super Throw Power Value",
-   Range = {20, 10000000},
-   Increment = 100,
-   Suffix = "Power",
-   CurrentValue = 9999999,
-   Flag = "SuperThrowValue",
+-- الزر الشامل الذي يفعل كل شيء
+MasterTab:CreateToggle({
+   Name = "⭐ تشغيل كل شيء أوتوماتيكياً (One-Click)",
+   CurrentValue = false,
+   Flag = "MasterAuto",
    Callback = function(Value)
-       getgenv().ThrowValue = Value
+       getgenv().MasterAuto = Value
+       if Value then
+           Rayfield:Notify({Title = "تم التفعيل", Content = "السكربت الآن يقوم بكل شيء تلقائياً...", Duration = 3})
+       end
+       
+       task.spawn(function()
+           while getgenv().MasterAuto do
+               task.wait(1)
+               
+               -- 1. الترقية (Upgrade Bar & Base)
+               pcall(function()
+                   for _, v in pairs(Remotes:GetDescendants()) do
+                       if v:IsA("RemoteEvent") and string.find(v.Name:lower(), "upgrade") then
+                           v:FireServer("Bar")
+                           v:FireServer("Base")
+                           v:FireServer("Plot")
+                       end
+                   end
+               end)
+               task.wait(1)
+
+               -- 2. شراء أفضل طعام (Buy Best Food)
+               pcall(function()
+                   for _, v in pairs(Remotes:GetDescendants()) do
+                       if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "buy") or string.find(v.Name:lower(), "food")) then
+                           v:FireServer("Best")
+                       end
+                   end
+               end)
+               task.wait(1)
+               
+               -- 3. التمرين (Pull Up)
+               if Remotes:FindFirstChild("PullUpStart") then
+                   pcall(function() Remotes.PullUpStart:FireServer() end)
+                   task.wait(3) -- يظل يتمرن لمدة 3 ثواني
+                   if Remotes:FindFirstChild("PullUpStop") then
+                       pcall(function() Remotes.PullUpStop:FireServer() end)
+                   end
+               end
+               task.wait(1)
+
+               -- 4. الرمي المثالي (Perfect Throw)
+               if Remotes:FindFirstChild("ThrowBegin") and Remotes:FindFirstChild("ThrowFinish") then
+                   pcall(function()
+                       Remotes.ThrowBegin:FireServer(true) -- true = Perfect
+                       task.wait(0.7) -- التوقيت المثالي
+                       Remotes.ThrowFinish:FireServer()
+                   end)
+               end
+               task.wait(2)
+
+               -- 5. وضع الحيوانات في القلم (Place/Equip)
+               if Remotes:FindFirstChild("PenEquipBest") then
+                   pcall(function() Remotes.PenEquipBest:FireServer() end)
+               end
+               
+               task.wait(2) -- استراحة قصيرة قبل تكرار الحلقة
+           end
+       end)
    end,
 })
 
--- Super Throw Toggle
+
+-- //===================================================\\
+-- //                  TAB 2: CUSTOM FARM              \\
+-- //===================================================\\
+local FarmTab = Window:CreateTab("تحكم يدوي", 4483362458)
+
 FarmTab:CreateToggle({
-   Name = "⚡ SUPER THROW (Huge Power)",
+   Name = "Auto Throw (رمي تلقائي)",
    CurrentValue = false,
-   Flag = "SuperThrow",
    Callback = function(Value)
-       getgenv().SuperThrow = Value
+       getgenv().AutoThrow = Value
        task.spawn(function()
-           while getgenv().SuperThrow do
-               task.wait(0.05) -- Spams very fast
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   -- Looks for the throw remote and sends the massive value
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "throw") or string.find(v.Name:lower(), "food") or string.find(v.Name:lower(), "power") or string.find(v.Name:lower(), "click")) then
-                       pcall(function() v:FireServer(getgenv().ThrowValue) end)
-                   end
+           while getgenv().AutoThrow do
+               task.wait(0.5)
+               if Remotes:FindFirstChild("ThrowBegin") and Remotes:FindFirstChild("ThrowFinish") then
+                   pcall(function()
+                       Remotes.ThrowBegin:FireServer(true)
+                       task.wait(0.7)
+                       Remotes.ThrowFinish:FireServer()
+                   end)
                end
            end
        end)
@@ -65,18 +148,19 @@ FarmTab:CreateToggle({
 })
 
 FarmTab:CreateToggle({
-   Name = "Auto Train (Pull-up Bar)",
+   Name = "Auto Train (تمرين تلقائي)",
    CurrentValue = false,
-   Flag = "AutoTrain",
    Callback = function(Value)
        getgenv().AutoTrain = Value
        task.spawn(function()
            while getgenv().AutoTrain do
                task.wait(1)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "train") or string.find(v.Name:lower(), "pull") or string.find(v.Name:lower(), "rep")) then
-                       pcall(function() v:FireServer() end)
-                   end
+               if Remotes:FindFirstChild("PullUpStart") then
+                   pcall(function() Remotes.PullUpStart:FireServer() end)
+               end
+               task.wait(3)
+               if Remotes:FindFirstChild("PullUpStop") then
+                   pcall(function() Remotes.PullUpStop:FireServer() end)
                end
            end
        end)
@@ -84,99 +168,16 @@ FarmTab:CreateToggle({
 })
 
 FarmTab:CreateToggle({
-   Name = "Auto Buy Best Food",
+   Name = "Auto Buy Food (شراء طعام)",
    CurrentValue = false,
-   Flag = "AutoBuyFood",
    Callback = function(Value)
        getgenv().AutoBuyFood = Value
        task.spawn(function()
            while getgenv().AutoBuyFood do
-               task.wait(2)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "buy") or string.find(v.Name:lower(), "food") or string.find(v.Name:lower(), "shop")) then
-                       pcall(function() v:FireServer("Best") end)
-                   end
-               end
-           end
-       end)
-   end,
-})
-
-FarmTab:CreateToggle({
-   Name = "Auto Sell Weak Animals",
-   CurrentValue = false,
-   Flag = "AutoSell",
-   Callback = function(Value)
-       getgenv().AutoSell = Value
-       task.spawn(function()
-           while getgenv().AutoSell do
                task.wait(3)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "sell") or string.find(v.Name:lower(), "remove")) then
-                       pcall(function() v:FireServer("Weak") end)
-                   end
-               end
-           end
-       end)
-   end,
-})
-
-FarmTab:CreateToggle({
-   Name = "Auto Place Animals",
-   CurrentValue = false,
-   Flag = "AutoPlace",
-   Callback = function(Value)
-       getgenv().AutoPlace = Value
-       task.spawn(function()
-           while getgenv().AutoPlace do
-               task.wait(2)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "place") or string.find(v.Name:lower(), "pen") or string.find(v.Name:lower(), "equip")) then
-                       pcall(function() v:FireServer() end)
-                   end
-               end
-           end
-       end)
-   end,
-})
-
-
--- //===================================================\\
--- //                  TAB 2: UPGRADES                 \\
--- //===================================================\\
-local UpgradeTab = Window:CreateTab("Upgrades", 4483362458)
-
-local autoUpgradeBar = UpgradeTab:CreateToggle({
-   Name = "Auto Upgrade Pull-up Bar",
-   CurrentValue = false,
-   Flag = "AutoUpBar",
-   Callback = function(Value)
-       getgenv().AutoUpBar = Value
-       task.spawn(function()
-           while getgenv().AutoUpBar do
-               task.wait(2)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "upgrade") or string.find(v.Name:lower(), "bar")) then
-                       pcall(function() v:FireServer("Bar") end)
-                   end
-               end
-           end
-       end)
-   end,
-})
-
-local autoUpgradeBase = UpgradeTab:CreateToggle({
-   Name = "Auto Upgrade Base Size",
-   CurrentValue = false,
-   Flag = "AutoUpBase",
-   Callback = function(Value)
-       getgenv().AutoUpBase = Value
-       task.spawn(function()
-           while getgenv().AutoUpBase do
-               task.wait(2)
-               for _, v in pairs(ReplicatedStorage:GetDescendants()) do
-                   if v:IsA("RemoteEvent") and (string.find(v.Name:lower(), "upgrade") or string.find(v.Name:lower(), "base")) then
-                       pcall(function() v:FireServer("Base") end)
+               for _, obj in pairs(Remotes:GetDescendants()) do
+                   if obj:IsA("RemoteEvent") and (string.find(obj.Name:lower(), "buy") or string.find(obj.Name:lower(), "food")) then
+                       pcall(function() obj:FireServer("Best") end)
                    end
                end
            end
@@ -188,15 +189,14 @@ local autoUpgradeBase = UpgradeTab:CreateToggle({
 -- //===================================================\\
 -- //                  TAB 3: PLAYER                   \\
 -- //===================================================\\
-local PlayerTab = Window:CreateTab("Player", 4483362458)
+local PlayerTab = Window:CreateTab("اللاعب", 4483362458)
 
-local walkSpeed = PlayerTab:CreateSlider({
+PlayerTab:CreateSlider({
    Name = "WalkSpeed",
-   Range = {16, 500},
+   Range = {16, 300},
    Increment = 1,
    Suffix = "Speed",
    CurrentValue = 16,
-   Flag = "WalkSpeedSlider",
    Callback = function(Value)
        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
            LocalPlayer.Character.Humanoid.WalkSpeed = Value
@@ -204,13 +204,12 @@ local walkSpeed = PlayerTab:CreateSlider({
    end,
 })
 
-local jumpPower = PlayerTab:CreateSlider({
+PlayerTab:CreateSlider({
    Name = "JumpPower",
-   Range = {50, 500},
+   Range = {50, 300},
    Increment = 1,
    Suffix = "JP",
    CurrentValue = 50,
-   Flag = "JumpPowerSlider",
    Callback = function(Value)
        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
            LocalPlayer.Character.Humanoid.JumpPower = Value
@@ -219,10 +218,9 @@ local jumpPower = PlayerTab:CreateSlider({
    end,
 })
 
-local flyToggle = PlayerTab:CreateToggle({
-   Name = "Fly (BETA)",
+PlayerTab:CreateToggle({
+   Name = "Fly (طيران)",
    CurrentValue = false,
-   Flag = "FlyToggle",
    Callback = function(Value)
        getgenv().Fly = Value
        local Character = LocalPlayer.Character
@@ -247,10 +245,9 @@ local flyToggle = PlayerTab:CreateToggle({
    end,
 })
 
-local noclip = PlayerTab:CreateToggle({
-   Name = "Noclip",
+PlayerTab:CreateToggle({
+   Name = "Noclip (اختراق الجدران)",
    CurrentValue = false,
-   Flag = "Noclip",
    Callback = function(Value)
        getgenv().Noclip = Value
        RunService.Stepped:Connect(function()
@@ -265,10 +262,9 @@ local noclip = PlayerTab:CreateToggle({
    end,
 })
 
-local antiAfk = PlayerTab:CreateToggle({
+PlayerTab:CreateToggle({
    Name = "Anti-AFK",
    CurrentValue = true,
-   Flag = "AntiAfk",
    Callback = function(Value)
        getgenv().AntiAfk = Value
        task.spawn(function()
@@ -287,34 +283,17 @@ local antiAfk = PlayerTab:CreateToggle({
 -- //===================================================\\
 -- //                  TAB 4: MISC                     \\
 -- //===================================================\\
-local MiscTab = Window:CreateTab("Misc", 4483362458)
+local MiscTab = Window:CreateTab("أخرى", 4483362458)
 
 MiscTab:CreateButton({
-   Name = "Rejoin Server",
+   Name = "Rejoin Server (إعادة الانضمام)",
    Callback = function()
        game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
    end,
 })
 
 MiscTab:CreateButton({
-   Name = "Server Hop",
-   Callback = function()
-       local Http = game:GetService("HttpService")
-       local Api = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
-       local Success, Result = pcall(function() return Http:JSONDecode(game:HttpGet(Api)) end)
-       if Success and Result and Result.data then
-           for _, server in pairs(Result.data) do
-               if server.playing < server.maxPlayers and server.id ~= game.JobId then
-                   game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, server.id, LocalPlayer)
-                   break
-               end
-           end
-       end
-   end,
-})
-
-MiscTab:CreateButton({
-   Name = "Reset Character",
+   Name = "Reset Character (إعادة تعيين)",
    Callback = function()
        if LocalPlayer.Character then
            LocalPlayer.Character:BreakJoints()
@@ -323,17 +302,14 @@ MiscTab:CreateButton({
 })
 
 MiscTab:CreateButton({
-   Name = "Destroy UI",
+   Name = "Destroy UI (إغلاق)",
    Callback = function()
        Rayfield:Destroy()
    end,
 })
 
-
--- Notify User
 Rayfield:Notify({
-   Title = "Script Loaded",
-   Content = "Super Throw feature added successfully!",
+   Title = "تم التحميل",
+   Content = "افتح التبويب الأول واضغط على الماستر أوتو!",
    Duration = 5,
-   Image = 4483362458,
 })
